@@ -280,8 +280,12 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(self.eng.mode, "en")
         self.type("th")
         self.assertEqual(self.view.cands[0], "the")
-        self.key(ord("1"))
-        self.assertEqual(self.view.commits, ["the"])
+        self.assertFalse(self.key(ord("1")))                  # 數字唔會用嚟揀補全
+        self.assertEqual(self.view.commits, ["th"])
+        self.type("th")
+        self.assertTrue(self.key(K.KEY_Down))                  # ↓ 揀第二個
+        self.assertTrue(self.key(K.KEY_Return))                # Enter 上屏
+        self.assertEqual(self.view.commits[-1], "that")
         self.key(K.KEY_Shift_L)
         self.key(K.KEY_Shift_L, K.RELEASE_MASK)
         self.assertEqual(self.eng.mode, "zh")
@@ -303,6 +307,23 @@ class CoreTest(unittest.TestCase):
         self.assertFalse(self.space())
         self.assertEqual(self.view.commits, ["ok"])
         self.assertEqual(self.view.pre_text, ("", False))
+
+    def test_english_digits_are_typed(self):
+        self.eng.toggle_mode()
+        self.type("ab")
+        self.assertTrue(self.view.cands)                       # 有補全顯示
+        self.assertFalse(self.key(ord("1")))                   # 數字照打，唔會揀咗補全
+        self.assertEqual(self.view.commits, ["ab"])
+
+    def test_english_apostrophe_only_inside_word(self):
+        self.eng.toggle_mode()
+        self.assertFalse(self.key(ord("'")))                   # 開頭嘅單引號：放行
+        self.assertEqual(self.view.pre_text, ("", False))
+        self.type("don")
+        self.assertTrue(self.key(ord("'")))                    # 字中間：入 preedit（don't）
+        self.assertEqual(self.view.pre_text, ("don'", True))
+        self.assertFalse(self.key(ord("'")))                   # 連續第二個：上咗 preedit 再放行
+        self.assertEqual(self.view.commits, ["don'"])
 
     def test_english_punctuation_passes_through(self):
         self.eng.toggle_mode()

@@ -124,7 +124,6 @@ class QuickPlusEngine(IBus.Engine):
         data, user, cfg = _shared()
         self.core = Engine(data, user, cfg, IBusView(self))
         self._props = self._build_props()
-        self.connect("surrounding-text-updated", self._on_surrounding)
         LOG.info("引擎實例已建立：%s", kwargs.get("engine-name", "?"))
 
     # ── IBus vfuncs ─────────────────────────────────────────────────────
@@ -198,10 +197,12 @@ class QuickPlusEngine(IBus.Engine):
             _quit()          # 冇引擎用喇：收工。切返嚟嗰陣 daemon 會開個新 process（用到新版本）
 
     # ── 周邊 ────────────────────────────────────────────────────────────
-    def _on_surrounding(self, text, cursor_pos: int, anchor_pos: int) -> None:
+    def do_set_surrounding_text(self, text, cursor_pos: int, anchor_pos: int) -> None:
+        """client 回報游標前嘅文字：用佢做上文（聯想／排序更準）。"""
         try:
             before = text.get_text()[:cursor_pos]
         except Exception:
+            LOG.debug("set_surrounding_text: 讀唔到文字", exc_info=True)
             return
         self.core.seed_context(before)
 

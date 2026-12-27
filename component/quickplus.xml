@@ -2,7 +2,7 @@
 <component>
   <name>org.freedesktop.IBus.QuickPlus</name>
   <description>極速成</description>
-  <version>1.1.0</version>
+  <version>1.1.1</version>
   <license>MIT</license>
   <author>小粵</author>
   <homepage></homepage>
@@ -18,7 +18,7 @@
       <author>小粵</author>
       <icon>ibus-quickplus</icon>
       <layout>us</layout>
-      <version>1.1.0</version>
+      <version>1.1.1</version>
       <rank>80</rank>
       <symbol>速</symbol>
       <setup>/usr/bin/quickplus-setup</setup>

@@ -376,18 +376,12 @@ class Engine:
             self._commit_en_pre()
             self._refresh()
             return False
-        if ch and (ch.isalpha() or ch == "'"):
+        # 字母入 preedit；單引號只有喺字中間（don't、dogs'）先入 preedit，
+        # 唔係就當普通符號放行
+        if ch and (ch.isalpha() or (ch == "'" and self.en_pre and self.en_pre[-1].isalpha())):
             self.en_pre = (self.en_pre + ch)[:40]
             self._update_en()
             self._refresh()
-            return True
-        if ch.isdigit() and self.en_cands and int(ch) >= 1:
-            ps = self.cfg.page_size
-            idx = (self.cursor // ps) * ps + int(ch) - 1
-            if idx < len(self.en_cands):
-                self._commit_en_word(self.en_cands[idx])
-                return True
-            self.view.beep()
             return True
         if keyval == K.KEY_BackSpace:
             if self.en_pre:
@@ -407,7 +401,18 @@ class Engine:
             return self.page_up()
         if keyval in (K.KEY_Page_Down, K.KEY_KP_Page_Down):
             return self.page_down()
-        # 空白、Enter、標點、其他鍵：上咗 preedit 先，再放行
+        if keyval in (K.KEY_Up, K.KEY_Down) and self.en_cands:
+            # ↑/↓ 揀補全
+            if keyval == K.KEY_Up:
+                self.cursor_up()
+            else:
+                self.cursor_down()
+            return True
+        if keyval in (K.KEY_Return, K.KEY_KP_Enter) and self.en_cands and self._cursor_moved:
+            # 用 ↑/↓ 揀咗補全之後，Enter 上屏
+            self._commit_en_word(self.en_cands[self.cursor])
+            return True
+        # 空白、Enter、數字、標點、其他鍵：上咗 preedit 先，再放行（唔會食咗任何符號）
         if self.en_pre:
             self._commit_en_pre()
         self._refresh()

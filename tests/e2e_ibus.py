@@ -98,6 +98,7 @@ class Client:
         self.aux = ("", False)
         self.cands: list[str] = []
         self.lookup_visible = False
+        self.cursor = 0
         self.deletes: list[tuple[int, int]] = []
         self.surrounding = ""
         self.prop_updates: list[tuple[str, str]] = []    # update-property 收到嘅
@@ -133,6 +134,7 @@ class Client:
 
     def _on_lookup(self, _ctx, table, visible) -> None:
         self.lookup_visible = visible
+        self.cursor = table.get_cursor_pos() if visible else 0
         self.cands = [table.get_candidate(i).get_text()
                       for i in range(table.get_number_of_candidates())] if visible else []
 
@@ -396,8 +398,11 @@ def main() -> int:
         # GNOME 頂部指示器顯示嘅係 InputMode 嘅 symbol：切去英文要變「英」
         modes = [sym for key, sym in c.prop_updates if key == "InputMode"]
         check("切去英文：InputMode symbol 變「英」（右上角指示器）", modes[-1:] == ["英"], str(modes))
-        c.key(ord("1"))
-        check("按 1 上屏 the", c.commits[-1:] == ["the"], str(c.commits))
+        check("數字唔會被食：上屏 th 再放行 1", c.key(ord("1")) is False and c.commits[-1:] == ["th"],
+              str(c.commits))
+        c.type("th")
+        check("↓ 揀第二個補全", c.key(0xFF54) is True and c.cursor == 1, f"cursor={c.cursor}")
+        check("Enter 上屏揀咗嘅補全", c.key(0xFF0D) is True and c.commits[-1:] == ["that"], str(c.commits))
         c.type("ok")
         check("空白鍵：上屏 ok 再放行", c.key(0x20) is False and c.commits[-1:] == ["ok"], str(c.commits))
         c.key(SHIFT_L)
@@ -438,7 +443,8 @@ def main() -> int:
         c.call("FocusIn")
         c.pump(0.3)
         c.type("of")
-        check("上文「今日」由 surrounding text 帶入（候選唔係空）", len(c.cands) > 0, str(c.cands[:5]))
+        # 有咗上文「今日」，「係」應該排過「你」（冇上文嘅話「你」排第一）
+        check("上文「今日」由 surrounding text 帶入（「係」排第一）", c.cands[:1] == ["係"], str(c.cands[:5]))
         c.clear()
         print("  今次上屏過嘅文字：" + "".join(c.commits))
     finally:

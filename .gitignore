@@ -1,0 +1,14 @@
+# 砌出嚟嘅嘢（唔好入 repo；.deb 放喺 GitHub Releases）
+build/
+*.deb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# 編輯器／系統
+.vscode/
+.idea/
+*.swp
+.DS_Store

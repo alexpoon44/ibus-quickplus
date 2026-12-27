@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""極速成設定／啟用工具（安裝到 /usr/bin/quickplus-setup）。"""
+import sys
+
+from quickplus.setup_gui import main
+
+sys.exit(main())

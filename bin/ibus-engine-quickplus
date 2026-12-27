@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""IBus 引擎啟動器（安裝到 /usr/libexec/ibus-engine-quickplus）。"""
+import sys
+
+from quickplus.ibus_engine import main
+
+sys.exit(main())

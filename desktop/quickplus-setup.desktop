@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=極速成設定
+Name[zh_HK]=極速成設定
+Name[zh_TW]=極速成設定
+Comment=設定極速成（輸出字體、聯想、學習、詞庫）
+Comment[zh_HK]=設定極速成（輸出字體、聯想、學習、詞庫）
+Exec=quickplus-setup
+Icon=ibus-quickplus
+Terminal=false
+Categories=Settings;GTK;
+Keywords=ibus;input method;速成;
+StartupNotify=true

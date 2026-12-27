@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+# 標準 debhelper 流程（要 dpkg-buildpackage + debhelper；build-deb.sh 係免 debhelper 嘅捷徑）。
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 tools/build_data.py --out data.db
+
+override_dh_auto_install:
+	install -d debian/ibus-quickplus/usr/lib/python3/dist-packages
+	cp -r src/quickplus debian/ibus-quickplus/usr/lib/python3/dist-packages/
+	find debian/ibus-quickplus/usr/lib/python3/dist-packages -name __pycache__ -type d -exec rm -rf {} +
+	install -d debian/ibus-quickplus/usr/libexec debian/ibus-quickplus/usr/bin
+	install -m 0755 bin/ibus-engine-quickplus debian/ibus-quickplus/usr/libexec/
+	install -m 0755 bin/quickplus-setup debian/ibus-quickplus/usr/bin/
+	install -d debian/ibus-quickplus/usr/share/quickplus
+	install -m 0644 data.db debian/ibus-quickplus/usr/share/quickplus/data.db
+	install -d debian/ibus-quickplus/usr/share/ibus/component
+	install -m 0644 component/quickplus.xml debian/ibus-quickplus/usr/share/ibus/component/
+	install -d debian/ibus-quickplus/usr/share/applications
+	install -m 0644 desktop/quickplus-setup.desktop debian/ibus-quickplus/usr/share/applications/
+	install -d debian/ibus-quickplus/usr/share/icons/hicolor/scalable/apps
+	install -m 0644 icons/ibus-quickplus.svg debian/ibus-quickplus/usr/share/icons/hicolor/scalable/apps/

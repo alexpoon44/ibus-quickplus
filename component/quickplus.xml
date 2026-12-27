@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.freedesktop.IBus.QuickPlus</name>
+  <description>極速成</description>
+  <version>1.1.0</version>
+  <license>MIT</license>
+  <author>小粵</author>
+  <homepage></homepage>
+  <exec>/usr/libexec/ibus-engine-quickplus --ibus</exec>
+  <textdomain>quickplus</textdomain>
+  <engines>
+    <engine>
+      <name>quickplus</name>
+      <longname>極速成</longname>
+      <description>古典速成兩碼輸入法：智能排序、聯想、學習、容錯、英文補全、Emoji</description>
+      <language>zh_HK</language>
+      <license>MIT</license>
+      <author>小粵</author>
+      <icon>ibus-quickplus</icon>
+      <layout>us</layout>
+      <version>1.1.0</version>
+      <rank>80</rank>
+      <symbol>速</symbol>
+      <setup>/usr/bin/quickplus-setup</setup>
+      <textdomain>quickplus</textdomain>
+    </engine>
+  </engines>
+</component>

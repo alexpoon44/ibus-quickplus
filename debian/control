@@ -14,10 +14,11 @@ Priority: optional
 Depends: python3 (>= 3.9), python3-gi, gir1.2-ibus-1.0, ibus (>= 1.5.27), ${misc:Depends}
 Recommends: fonts-noto-cjk, gir1.2-gtk-3.0
 Suggests: ibus-gtk3 | ibus-gtk
-Description: 極速成（古典速成兩碼 + 智能排序、聯想、學習）
- 古典速成（倉頡頭尾兩碼）輸入法，專為香港用家而寫：候選按粵語詞頻、
- 上文同用家習慣智能排序，上字後聯想下一個詞，兩碼可以直接出詞語，
- 打錯碼有容錯，另有英文補全、粵拼 Emoji 搜尋同繁簡／香港字形輸出。
+Description: 極速成（QuickPlus）：速成兩碼 IBus 輸入法
+ 極速成（QuickPlus）係一個速成輸入法（每個字最多兩碼：頭碼＋尾碼），
+ 專為香港用家而寫：候選按粵語詞頻、上文同用家習慣智能排序，上字後
+ 聯想下一個詞，兩碼可以直接出詞語，打錯碼有容錯，另有英文補全、
+ 粵拼 Emoji 搜尋同繁簡／香港字形輸出。
  .
  內置字庫由 ibus-table-chinese（速成字表）、rime-cantonese（粵語詞頻、
  聯想詞庫、粵拼）、FrequencyWords、OpenCC 同 Unicode CLDR 合併而成；

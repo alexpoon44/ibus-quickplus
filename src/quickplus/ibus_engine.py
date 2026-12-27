@@ -286,7 +286,7 @@ def _build_component() -> IBus.Component:
     component.add_engine(IBus.EngineDesc(
         name=ENGINE_NAME,
         longname="極速成",
-        description="古典速成兩碼輸入法：智能排序、聯想、學習、容錯、英文補全、Emoji",
+        description="速成兩碼輸入法：智能排序、聯想、學習、容錯、英文補全、Emoji",
         language="zh_HK",
         license="MIT",
         author="小粵",

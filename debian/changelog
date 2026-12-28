@@ -1,3 +1,12 @@
+ibus-quickplus (1.1.2-1) unstable; urgency=medium
+
+  * Shift 鍵嘅按下／放開唔會再被輸入法食咗：Shift+Enter、Shift+符號、Shift+方向鍵
+    揀文字，喺任何 app 入面都同冇開輸入法嗰陣一樣（單撳 Shift 依然切換中／英）。
+  * 修正：app 冇送「食咗嗰次按鍵」嘅放開事件時，之後同一個鍵嘅放開會被錯誤食咗。
+  * Enter 冇碼打緊嗰陣會收埋聯想窗（之前可能殘留）。
+
+ -- 小粵 <quickplus@example.invalid>  Mon, 28 Dec 2026 21:30:00 +0800
+
 ibus-quickplus (1.1.1-1) unstable; urgency=medium
 
   * 英文模式唔會再食咗符號：數字同單引號都會直接打出（英文補全改用 ↑/↓ 揀、

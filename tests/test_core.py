@@ -159,6 +159,15 @@ class CoreTest(unittest.TestCase):
         self.assertTrue(self.key(ord("h"), K.RELEASE_MASK))
         self.assertFalse(self.key(ord("x"), K.RELEASE_MASK))     # 冇食過嘅鍵嘅 release 放行
 
+    def test_stale_release_record_does_not_swallow_later_release(self):
+        # app 無送「食咗嗰次 Enter」嘅放開事件：之後 Shift+Enter 嘅放開唔可以被食
+        self.eng.set_mode("en")
+        self.type("th")
+        self.key(K.KEY_Down)
+        self.assertTrue(self.key(K.KEY_Return))                  # 上屏補全（食咗 Enter）
+        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK))   # Shift+Enter：放行
+        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK | K.RELEASE_MASK))
+
     # ── 智能排序 ──
     def test_context_boosts_next_char(self):
         self.eng.ctx = "香"
@@ -275,8 +284,9 @@ class CoreTest(unittest.TestCase):
 
     # ── 英文 ──
     def test_shift_tap_toggles_mode(self):
-        self.assertTrue(self.key(K.KEY_Shift_L))
-        self.assertTrue(self.key(K.KEY_Shift_L, K.RELEASE_MASK))
+        # Shift 嘅按下／放開唔會被輸入法食咗（app 要見到 Shift 先做到組合鍵）
+        self.assertFalse(self.key(K.KEY_Shift_L))
+        self.assertFalse(self.key(K.KEY_Shift_L, K.RELEASE_MASK))
         self.assertEqual(self.eng.mode, "en")
         self.type("th")
         self.assertEqual(self.view.cands[0], "the")
@@ -286,7 +296,51 @@ class CoreTest(unittest.TestCase):
         self.assertTrue(self.key(K.KEY_Down))                  # ↓ 揀第二個
         self.assertTrue(self.key(K.KEY_Return))                # Enter 上屏
         self.assertEqual(self.view.commits[-1], "that")
+        self.assertFalse(self.key(K.KEY_Shift_L))
+        self.assertFalse(self.key(K.KEY_Shift_L, K.RELEASE_MASK))
+        self.assertEqual(self.eng.mode, "zh")
+
+    def test_shift_enter_passes_through_in_english(self):
+        self.eng.set_mode("en")
         self.key(K.KEY_Shift_L)
+        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK))
+        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK | K.RELEASE_MASK))
+        self.key(K.KEY_Shift_L, K.RELEASE_MASK)
+        self.assertEqual(self.eng.mode, "en")                 # Shift+Enter 唔會切換模式
+        self.assertEqual(self.view.commits, [])
+
+    def test_shift_symbol_passes_through_in_english(self):
+        self.eng.set_mode("en")
+        self.key(K.KEY_Shift_L)
+        for keyval in (ord("!"), ord("<"), ord("?")):         # Shift+1 / Shift+, / Shift+/
+            self.assertFalse(self.key(keyval, K.SHIFT_MASK))
+            self.assertFalse(self.key(keyval, K.SHIFT_MASK | K.RELEASE_MASK))
+        self.key(K.KEY_Shift_L, K.RELEASE_MASK)
+        self.assertEqual(self.eng.mode, "en")
+        self.assertEqual(self.view.commits, [])
+
+    def test_shift_nav_keys_pass_through_with_completions(self):
+        self.eng.set_mode("en")
+        self.type("th")
+        self.assertTrue(self.view.lookup)
+        self.assertTrue(self.key(K.KEY_Down))                  # 冇 Shift：揀補全
+        self.assertTrue(self.key(K.KEY_Page_Down))             # 冇 Shift：翻頁
+        for keyval in (K.KEY_Up, K.KEY_Left, K.KEY_Page_Up, K.KEY_Home):
+            self.assertFalse(self.key(keyval, K.SHIFT_MASK))  # Shift+方向鍵：放行（揀文字）
+        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK))  # 揀咗補全都唔會搶 Shift+Enter
+        self.assertEqual(self.view.commits, ["th"])           # preedit 上咗先
+
+    def test_shift_nav_and_enter_finish_pending_code(self):
+        self.type("ha")
+        self.key(K.KEY_Shift_L)
+        self.assertFalse(self.key(K.KEY_Left, K.SHIFT_MASK))   # 上咗「香」先，再放行
+        self.assertEqual(self.view.commits, ["香"])
+        self.key(K.KEY_Shift_L, K.RELEASE_MASK)
+        self.assertEqual(self.eng.mode, "zh")
+        self.type("ha")
+        self.key(K.KEY_Shift_L)
+        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK))
+        self.assertEqual(self.view.commits, ["香", "香"])
         self.key(K.KEY_Shift_L, K.RELEASE_MASK)
         self.assertEqual(self.eng.mode, "zh")
 

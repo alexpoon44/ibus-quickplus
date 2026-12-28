@@ -148,7 +148,10 @@ class Engine:
                 if self._shift_down and not self._shift_used:
                     self.toggle_mode()
                 self._shift_down = False
-            return True
+            # 唔食 Shift 嘅按下／放開：唔少 app 要親眼見到 Shift 先做到
+            # Shift+Enter、Shift+符號呢類組合鍵（食咗嘅話佢哋會當 Shift 無撳過）。
+            # 單撳 Shift 依然切換中／英（放開嗰陣先決定）。
+            return False
         if self._shift_down:
             self._shift_used = True
         if release:
@@ -158,6 +161,9 @@ class Engine:
             return False
         if keyval in K.MODIFIER_KEYS:
             return False
+        # 新一次按下：之前嗰次嘅記錄唔算數（如果 app 無送過嗰次嘅放開事件，
+        # 唔可以因為咁就食咗之後嘅放開）
+        self._handled.discard(keyval)
         handled = self._key_en(keyval, state) if self.mode == "en" else self._key_zh(keyval, state)
         if handled:
             self._handled.add(keyval)
@@ -173,6 +179,14 @@ class Engine:
             return False
         if self.emoji_kw is not None:
             return self._key_emoji(keyval, ch)
+
+        shifted = bool(state & K.SHIFT_MASK)
+        if shifted and keyval in K.NAV_KEYS:
+            # Shift+方向鍵／翻頁／Home／End 係用嚟揀文字，唔好搶嚟郁候選窗
+            self._finish_pending()
+            self.preds = []
+            self._refresh()
+            return False
 
         if "a" <= ch <= "z":
             self.preds = []
@@ -213,14 +227,17 @@ class Engine:
             self.preds = []
             return False
         if keyval in (K.KEY_Return, K.KEY_KP_Enter):
-            if self.code:
+            if not shifted and self.code:
                 raw = self.code
                 self._clear_composition()
                 self._commit_raw(raw)           # 原碼上屏（例如打英文）
                 return True
+            if shifted:
+                self._finish_pending()          # Shift+Enter：上咗打緊嘅嘢先，再放行俾 app
             self.preds = []
             self.ctx = ""
             self.open_quote = None
+            self._refresh()
             return False
         if keyval == K.KEY_Escape:
             if self.code or self.preds:
@@ -376,6 +393,7 @@ class Engine:
             self._commit_en_pre()
             self._refresh()
             return False
+        shifted = bool(state & K.SHIFT_MASK)
         # 字母入 preedit；單引號只有喺字中間（don't、dogs'）先入 preedit，
         # 唔係就當普通符號放行
         if ch and (ch.isalpha() or (ch == "'" and self.en_pre and self.en_pre[-1].isalpha())):
@@ -397,18 +415,20 @@ class Engine:
                 self._refresh()
                 return True
             return False
-        if keyval in (K.KEY_Page_Up, K.KEY_KP_Page_Up):
+        # 揸住 Shift 嘅方向鍵／翻頁／Enter 係 app 嘅組合鍵（揀文字、換行…）：唔搶
+        if not shifted and keyval in (K.KEY_Page_Up, K.KEY_KP_Page_Up):
             return self.page_up()
-        if keyval in (K.KEY_Page_Down, K.KEY_KP_Page_Down):
+        if not shifted and keyval in (K.KEY_Page_Down, K.KEY_KP_Page_Down):
             return self.page_down()
-        if keyval in (K.KEY_Up, K.KEY_Down) and self.en_cands:
+        if not shifted and keyval in (K.KEY_Up, K.KEY_Down) and self.en_cands:
             # ↑/↓ 揀補全
             if keyval == K.KEY_Up:
                 self.cursor_up()
             else:
                 self.cursor_down()
             return True
-        if keyval in (K.KEY_Return, K.KEY_KP_Enter) and self.en_cands and self._cursor_moved:
+        if (not shifted and keyval in (K.KEY_Return, K.KEY_KP_Enter)
+                and self.en_cands and self._cursor_moved):
             # 用 ↑/↓ 揀咗補全之後，Enter 上屏
             self._commit_en_word(self.en_cands[self.cursor])
             return True

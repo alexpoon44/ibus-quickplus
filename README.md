@@ -11,7 +11,7 @@
 1. 砌兼安裝：
    ```sh
    ./build-deb.sh
-   sudo dpkg -i build/ibus-quickplus_1.1.1-1_all.deb
+   sudo dpkg -i build/ibus-quickplus_1.1.2-1_all.deb
    ```
 2. **登出再登入**（或重開機），等 IBus 讀到新引擎。
    IBus 1.5.32 行緊嘅 daemon 唔會監察 `/usr/share/ibus/component/` 有冇新檔案，所以裝完一定要重啟 daemon 先見到。
@@ -30,12 +30,17 @@
 | Backspace | 刪最後一個碼；冇碼就放行 | 刪 preedit 最後一個字 |
 | Esc | 清走個碼／收埋聯想 | 清 preedit |
 | PageUp / PageDown、方向鍵 | 翻頁／郁游標 | 翻頁；↑/↓ 揀補全，再撳 Enter 上屏（亦可以用滑鼠） |
-| 單撳 Shift | 切換中／英（右上角指示器會由「速」變「英」） | 切換中／英 |
+| 單撳 Shift | 切換中／英（右上角指示器會由「速」變「英」）；Shift 鍵本身一定放行俾 app | 切換中／英 |
 | Shift + 字母 | 直接出英文大楷（唔轉模式） | 正常大楷 |
+| Shift + Enter／方向鍵／翻頁 | 上咗打緊嘅嘢先，再放行（換行、揀文字） | 上咗 preedit 再放行 |
+| Shift + 符號 | 當標點處理（見下面標點嗰兩行） | 放行（半形） |
 | `` ` `` | 冇碼：入 Emoji 搜尋；打咗一個碼：萬能鍵（`b` `` ` `` ＝所有頭碼 b 嘅字） | 放行 |
 | 標點 `, . ? ! : ; " '` | **即上屏**首選；連按同一個鍵輪流換其他標點；引號會自動開合配對 | 放行（半形） |
 | 其他標點（`[ ] { } < > / \ | ( ) - ~` 等） | 當係一個碼，顯示候選（例如 `[` → 「〔［【〖［」） | 放行（半形） |
 | Ctrl／Alt／Super + 鍵 | 有碼打緊會先上字，然後放行 | 同左 |
+
+Shift 鍵嘅按下同放開唔會被輸入法食咗，所以 Shift+Enter、Shift+符號、Shift+方向鍵揀文字呢啲組合鍵，
+喺任何 app 入面都同冇開輸入法嗰陣一樣；單撳 Shift（中間冇撳過其他鍵）依然切換中／英。
 
 ### 智能喺邊
 
@@ -74,7 +79,7 @@
 src/quickplus/        引擎（core.py 係 pure Python 狀態機；ibus_engine.py 係 IBus 接駁）
 tools/build_data.py       將 data/upstream/ 砌成 build/data.db（SQLite）
 tools/import_rime_predict.py  由 predict-cantonese.db 匯出 derived/predict.tsv（要 python3-marisa）
-tests/test_core.py        單元測試（43 個）
+tests/test_core.py        單元測試（50 個）
 tests/e2e_ibus.py         端對端測試（起私人 ibus-daemon，經 D-Bus 撳鍵）
 build-deb.sh              砌 .deb（dpkg-deb，唔使 debhelper）
 debian/                   Debian 包裝（control / changelog / copyright / postinst / postrm / rules）

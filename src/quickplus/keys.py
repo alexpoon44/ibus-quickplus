@@ -38,6 +38,12 @@ MODIFIER_KEYS = frozenset({
     KEY_Alt_L, KEY_Alt_R, KEY_Super_L, KEY_Super_R, KEY_ISO_Level3_Shift,
 })
 
+# Shift+呢啲鍵係 app 嘅組合鍵（揀文字、郁游標…），輸入法唔應該搶嚟郁候選窗
+NAV_KEYS = frozenset({
+    KEY_Left, KEY_Right, KEY_Up, KEY_Down, KEY_Home, KEY_End,
+    KEY_Page_Up, KEY_Page_Down, KEY_KP_Page_Up, KEY_KP_Page_Down,
+})
+
 # ── IBus.ModifierType ───────────────────────────────────────────────────
 SHIFT_MASK = 1 << 0
 LOCK_MASK = 1 << 1

@@ -391,10 +391,12 @@ def main() -> int:
         c.clear()
 
         print("== 英文模式 ==")
-        c.key(SHIFT_L)
-        c.key(SHIFT_L, RELEASE)
+        shift_press = c.key(SHIFT_L)
+        shift_release = c.key(SHIFT_L, RELEASE)
         c.type("th")
         check("單撳 Shift 切去英文（打 th 出英文補全）", c.cands[:1] == ["the"], str(c.cands[:5]))
+        check("Shift 鍵放行俾 app（唔會被輸入法食咗）",
+              shift_press is False and shift_release is False, f"{shift_press} {shift_release}")
         # GNOME 頂部指示器顯示嘅係 InputMode 嘅 symbol：切去英文要變「英」
         modes = [sym for key, sym in c.prop_updates if key == "InputMode"]
         check("切去英文：InputMode symbol 變「英」（右上角指示器）", modes[-1:] == ["英"], str(modes))
@@ -405,6 +407,15 @@ def main() -> int:
         check("Enter 上屏揀咗嘅補全", c.key(0xFF0D) is True and c.commits[-1:] == ["that"], str(c.commits))
         c.type("ok")
         check("空白鍵：上屏 ok 再放行", c.key(0x20) is False and c.commits[-1:] == ["ok"], str(c.commits))
+        # Shift+Enter／Shift+符號：app 要親眼見到 Shift 先做到組合鍵，所以全部放行，
+        # 而且唔可以因為咁就切換咗模式
+        combo = (c.key(SHIFT_L) is False
+                 and c.key(0xFF0D, 1) is False and c.key(0xFF0D, 1 | RELEASE) is False
+                 and c.key(ord("!"), 1) is False and c.key(ord("!"), 1 | RELEASE) is False
+                 and c.key(SHIFT_L, RELEASE) is False)
+        modes = [sym for key, sym in c.prop_updates if key == "InputMode"]
+        check("Shift+Enter／Shift+符號放行，而且唔會切換模式", combo and modes[-1:] == ["英"],
+              f"{combo} {modes}")
         c.key(SHIFT_L)
         c.key(SHIFT_L, RELEASE)
         modes = [sym for key, sym in c.prop_updates if key == "InputMode"]

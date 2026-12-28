@@ -4,7 +4,7 @@
 速成（倉頡頭尾兩碼）＋ 智能排序、聯想、學習、容錯、英文補全、Emoji。
 """
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 
 ENGINE_NAME = "quickplus"
 COMPONENT_NAME = "org.freedesktop.IBus.QuickPlus"

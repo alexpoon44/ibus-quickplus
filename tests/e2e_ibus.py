@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import signal
@@ -101,7 +102,8 @@ class Client:
         self.cursor = 0
         self.deletes: list[tuple[int, int]] = []
         self.surrounding = ""
-        self.prop_updates: list[tuple[str, str]] = []    # update-property 收到嘅
+        self.prop_updates: list[tuple[str, str]] = []    # update-property 收到嘅（key、symbol）
+        self.prop_states: list[tuple[str, int]] = []     # update-property 收到嘅（key、state）
         self.missing_signals: list[str] = []
         self._connect("commit-text", self._on_commit)
         self._connect("update-preedit-text-with-mode", self._on_preedit)
@@ -112,6 +114,18 @@ class Client:
         # client 側要求 surrounding text 嘅訊號（IBus 1.5.32 叫 "require-surrounding-text"）
         self._connect("require-surrounding-text", self._on_get_surrounding)
         self._connect("update-property", self._on_property)
+        # 扮 GNOME Shell 嘅面板（org.freedesktop.IBus.Panel）：daemon 會叫佢收
+        # RegisterProperties／UpdateProperty，我哋就用佢送 PropertyActivate
+        # （模擬撳右上角輸入法選單）。
+        self.panel = None
+        try:
+            conn = self.bus.get_connection()
+            conn.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                           "RequestName", GLib.Variant("(su)", (IBus.SERVICE_PANEL, 0)),
+                           GLib.VariantType.new("(u)"), Gio.DBusCallFlags.NONE, -1, None)
+            self.panel = IBus.PanelService(connection=conn, object_path=IBus.PATH_PANEL)
+        except Exception:
+            self.panel = None       # 舊版 IBus 冇 PanelService：property 測試會 skip
 
     def _connect(self, name: str, callback) -> None:
         try:
@@ -141,6 +155,7 @@ class Client:
     def _on_property(self, _ctx, prop) -> None:
         symbol = prop.get_symbol()
         self.prop_updates.append((prop.get_key(), symbol.get_text() if symbol else ""))
+        self.prop_states.append((prop.get_key(), int(prop.get_state())))
 
     def _on_delete(self, _ctx, offset, nchars) -> None:
         self.deletes.append((offset, nchars))
@@ -177,6 +192,20 @@ class Client:
     def clear(self) -> None:
         self.key(0xFF1B)            # Escape
         self.pump(0.05)
+
+    def activate(self, key: str, state: int = IBus.PropState.CHECKED) -> None:
+        """模擬面板撳一個 property（property_activate → PropertyActivate）。"""
+        if self.panel is None:
+            raise RuntimeError("冇 PanelService，做唔到 property 測試")
+        self.panel.property_activate(key, state)
+        self.pump(0.15)
+
+    def click_radio(self, keys: list[str], selected: str) -> None:
+        """照 GNOME Shell（keyboard.js）撳 radio 選項嘅做法：成組逐個 activate，
+        揀中嗰個送 CHECKED，其餘嗰啲送 UNCHECKED。"""
+        for key in keys:
+            self.activate(key, IBus.PropState.CHECKED if key == selected
+                          else IBus.PropState.UNCHECKED)
 
 
 class Harness:
@@ -390,23 +419,24 @@ def main() -> int:
         check("b` 顯示 b* 同大量候選", c.preedit[0] == "b*" and len(c.cands) > 20, f"{c.preedit} {len(c.cands)}")
         c.clear()
 
-        print("== 英文模式 ==")
+        print("== 英文模式（完全放行） ==")
+        commits_before = len(c.commits)
         shift_press = c.key(SHIFT_L)
         shift_release = c.key(SHIFT_L, RELEASE)
-        c.type("th")
-        check("單撳 Shift 切去英文（打 th 出英文補全）", c.cands[:1] == ["the"], str(c.cands[:5]))
         check("Shift 鍵放行俾 app（唔會被輸入法食咗）",
               shift_press is False and shift_release is False, f"{shift_press} {shift_release}")
         # GNOME 頂部指示器顯示嘅係 InputMode 嘅 symbol：切去英文要變「英」
         modes = [sym for key, sym in c.prop_updates if key == "InputMode"]
-        check("切去英文：InputMode symbol 變「英」（右上角指示器）", modes[-1:] == ["英"], str(modes))
-        check("數字唔會被食：上屏 th 再放行 1", c.key(ord("1")) is False and c.commits[-1:] == ["th"],
-              str(c.commits))
-        c.type("th")
-        check("↓ 揀第二個補全", c.key(0xFF54) is True and c.cursor == 1, f"cursor={c.cursor}")
-        check("Enter 上屏揀咗嘅補全", c.key(0xFF0D) is True and c.commits[-1:] == ["that"], str(c.commits))
-        c.type("ok")
-        check("空白鍵：上屏 ok 再放行", c.key(0x20) is False and c.commits[-1:] == ["ok"], str(c.commits))
+        check("單撳 Shift 切去英文：InputMode symbol 變「英」（右上角指示器）", modes[-1:] == ["英"], str(modes))
+        passed = [c.key(ord(ch)) for ch in ("t", "h", "1", ".", "'")]
+        check("英文模式：字母／數字／標點全部放行（引擎唔食）", passed == [False] * 5, str(passed))
+        check("英文模式：冇 preedit、冇候選窗（冇英文補全）",
+              c.preedit == ("", False) and not c.lookup_visible, f"{c.preedit} {c.lookup_visible}")
+        keys = [0xFF52, 0xFF54, 0xFF56, 0xFF0D, 0x20, 0xFF08, 0xFF1B]   # ↑ ↓ PageDown Enter 空白 Backspace Esc
+        passed = [c.key(k) for k in keys]
+        check("英文模式：方向鍵／翻頁／Enter／空白／Backspace／Esc 全部放行",
+              passed == [False] * len(keys), str(passed))
+        check("英文模式：引擎冇上過任何字", len(c.commits) == commits_before, str(c.commits[commits_before:]))
         # Shift+Enter／Shift+符號：app 要親眼見到 Shift 先做到組合鍵，所以全部放行，
         # 而且唔可以因為咁就切換咗模式
         combo = (c.key(SHIFT_L) is False
@@ -424,6 +454,43 @@ def main() -> int:
         check("Shift+字母喺中文模式直接出大楷", (c.key(ord("A"), 1) or True) and c.commits[-1:] == ["A"], str(c.commits))
         c.clear()
 
+        print("== 右上角選單：輸入模式／輸出字體 ==")
+        # GNOME Shell 撳 radio 選項時，成組每個成員都會收到一次 PropertyActivate：
+        # 新揀嗰個 CHECKED，其餘 UNCHECKED。引擎要淨係喺 CHECKED 先做嘢，否則
+        # 後面嗰啲 UNCHECKED 會蓋走啱啱揀好嘅值，用家睇落就係「冇反應」。
+        if c.panel is None:
+            check("PanelService 可用", False, "IBus 版本太舊？")
+        else:
+            mode_keys = ["InputMode.Zh", "InputMode.En"]
+            out_keys = ["Output.Traditional", "Output.Simplified", "Output.HK"]
+
+            def output_now() -> str:
+                try:
+                    with open(os.path.join(h.tmp, "config.json"), encoding="utf-8") as f:
+                        return json.load(f).get("output", "")
+                except (OSError, ValueError):
+                    return "traditional"        # 未寫過設定檔＝預設值
+
+            c.click_radio(mode_keys, "InputMode.En")
+            passed = [c.key(ord(ch)) for ch in ("t", "h")]
+            check("選單揀「English」：真係切咗去英文（字母直接放行）",
+                  passed == [False, False], str(passed))
+            c.clear()
+            check("切去英文有逐個 update InputMode 子項（面板勾選唔會停留喺舊狀態）",
+                  c.prop_states[-8:].count(("InputMode.En", int(IBus.PropState.CHECKED))) >= 1,
+                  str(c.prop_states[-8:]))
+            c.click_radio(mode_keys, "InputMode.Zh")
+            c.type("ha")
+            check("再喺選單撳「中文（速成）」：切返中文", c.cands[:1] == ["香"], str(c.cands[:5]))
+            c.clear()
+
+            for key, want, label in (("Output.Traditional", "traditional", "繁體"),
+                                     ("Output.Simplified", "simplified", "簡體"),
+                                     ("Output.HK", "hk", "香港字形")):
+                c.click_radio(out_keys, key)
+                check(f"選單揀「{label}」：output 變 {want}", output_now() == want, output_now())
+            c.click_radio(out_keys, "Output.Traditional")
+
         print("== Emoji ==")
         c.key(0x60)
         check("` 進入 Emoji 模式", c.preedit[0] == "`", str(c.preedit))
@@ -431,6 +498,19 @@ def main() -> int:
         check("搵到 🍌", "🍌" in c.cands, str(c.cands[:9]))
         c.key(0x20)
         check("空白鍵上屏 🍌", c.commits[-1:] == ["🍌"], str(c.commits))
+        c.key(0x60)
+        check("用過之後再撳 `：最近嗰個排第一，仲有常用 Emoji（唔係淨返一個）",
+              c.cands[:1] == ["🍌"] and len(c.cands) > 1, str(c.cands[:9]))
+        check("預設 Emoji 多過一頁（PageDown 睇多啲）", len(c.cands) > 9, str(len(c.cands)))
+        check("PageDown 翻到第二頁", c.key(0xFF56) is True and c.cursor == 9, f"cursor={c.cursor}")
+        page2_first = c.cands[9] if len(c.cands) > 9 else ""
+        check("方向鍵郁游標（↓ 再 ↑ 返原本）",
+              c.key(0xFF54) is True and c.cursor == 10 and c.key(0xFF52) is True and c.cursor == 9,
+              f"cursor={c.cursor}")
+        check("空白鍵上屏游標處（第二頁第一個）", c.key(0x20) is True
+              and page2_first and c.commits[-1:] == [page2_first], f"{page2_first} {c.commits[-1:]}")
+        c.key(0x60)
+        c.key(0xFF1B)                                   # Esc 收返 Emoji 模式
 
         print("== 組合鍵放行／離開焦點 ==")
         c.type("ha")

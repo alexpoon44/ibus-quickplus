@@ -1,3 +1,47 @@
+ibus-quickplus (1.1.6-1) unstable; urgency=medium
+
+  * Emoji 選單唔再得一排：冇打關鍵字嘅時候顯示「最近用過＋常用 Emoji」
+    （50 個，多過一頁），PageUp／PageDown 可以翻頁。
+  * Emoji 模式支援方向鍵（←/↑ 上一個、→/↓ 下一個）郁游標；空白鍵揀游標處、
+    數字鍵揀當前頁第 N 個（之前數字只識揀第一頁，方向鍵／翻頁會直接取消
+    Emoji 模式）。
+  * 打關鍵字搜尋 Emoji 嘅結果由 2 頁加到 4 頁。
+
+ -- 小粵 <quickplus@example.invalid>  Tue, 29 Dec 2026 13:12:00 +0800
+
+ibus-quickplus (1.1.5-1) unstable; urgency=medium
+
+  * 修正 Emoji 選單：用過一個 Emoji 之後再撳 ` 只會顯示返最近用過嗰一個
+    （之前 recent 一有嘢就唔再顯示常用 Emoji）。而家係最近用過嘅排頭，
+    再補常用 Emoji 填滿一頁。
+
+ -- 小粵 <quickplus@example.invalid>  Tue, 29 Dec 2026 13:05:00 +0800
+
+ibus-quickplus (1.1.4-1) unstable; urgency=medium
+
+  * 刪除英文補全（英文模式嘅關聯字／候選窗）：英文模式而家係完全放行，
+    所有鍵（字母、數字、標點、方向鍵、Enter、空白、Backspace、Esc…）直接
+    交返 app，冇 preedit、冇候選、唔會學英文詞。
+  * 設定介面拎走「英文補全」選項；config.json 舊有嘅 english_completion
+    會被忽略。
+  * 字庫唔再包英文詞頻表（frequency-words/en_50k.txt），data.db 由 8.6 MB
+    細到 7.9 MB。
+
+ -- 小粵 <quickplus@example.invalid>  Tue, 29 Dec 2026 12:55:00 +0800
+
+ibus-quickplus (1.1.3-1) unstable; urgency=medium
+
+  * 修正右上角選單「輸入模式」揀完冇反應：面板撳 radio 選項嗰陣，會對成組每個
+    成員各送一次 activate（揀中嗰個 CHECKED，其餘 UNCHECKED）。以前引擎唔理
+    state，UNCHECKED 嗰幾下會蓋走啱啱揀好嘅值（所以喺英文模式撳「中文（速成）」
+    永遠切唔返中文）。
+  * 修正「輸出字體」揀繁體／簡體都變咗「香港字形」（同一個原因）。
+  * 修正選單嘅勾選停留喺舊狀態：切換中／英之後逐個 update InputMode 入面嘅
+    radio 子項（IBus 嘅 IBusProperty.update() 唔會更新 sub-props，淨係 update
+    父項嘅話，面板記住嘅勾選會停留喺舊狀態）。
+
+ -- 小粵 <quickplus@example.invalid>  Tue, 29 Dec 2026 12:40:00 +0800
+
 ibus-quickplus (1.1.2-1) unstable; urgency=medium
 
   * Shift 鍵嘅按下／放開唔會再被輸入法食咗：Shift+Enter、Shift+符號、Shift+方向鍵

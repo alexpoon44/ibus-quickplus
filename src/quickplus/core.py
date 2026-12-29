@@ -24,9 +24,12 @@ BREAK_CHARS = set(" \t\n\r，。！？；：、,.!?;:…—～·／/\\|~-^_+=@#$
 OPEN_QUOTES = {"「": "」", "『": "』", "“": "”", "‘": "’"}
 CLOSE_QUOTES = set(OPEN_QUOTES.values())
 QUOTE_KEYS = {'"': ("「", "」"), "'": ("『", "』")}
-# 冇打關鍵字時顯示嘅預設 Emoji
+# 冇打關鍵字時顯示嘅預設 Emoji（由常用到少用；够幾頁畀人 PageDown 慢慢揀）
 POPULAR_EMOJI = ["😂", "❤️", "😍", "😭", "🔥", "😊", "🙏", "👍", "🥺", "😅",
-                 "💕", "🙂", "🎉", "😘", "💯", "😁", "🥰", "💖", "✨", "😀"]
+                 "💕", "🙂", "🎉", "😘", "💯", "😁", "🥰", "💖", "✨", "😀",
+                 "🤣", "🤔", "😎", "😢", "😩", "😜", "🥳", "🫶", "🤭", "😮",
+                 "😤", "😳", "🥹", "😴", "🤯", "😇", "🫡", "🤝", "👀", "💪",
+                 "🙌", "👏", "🤩", "😏", "🤓", "🫠", "😬", "😋", "🤗", "😱"]
 
 
 @dataclass
@@ -68,8 +71,6 @@ class Engine:
         self.preds: list[Cand] = []
         self.emoji_kw: str | None = None
         self.emoji_cands: list[str] = []
-        self.en_pre = ""
-        self.en_cands: list[str] = []
 
     def _reset_all(self) -> None:
         self._clear_composition()
@@ -123,7 +124,6 @@ class Engine:
             self._finish_pending()
             self.mode = "en"
         else:
-            self._commit_en_pre()
             self.mode = "zh"
         self._clear_composition()
         self.view.mode(self.mode)
@@ -164,7 +164,9 @@ class Engine:
         # 新一次按下：之前嗰次嘅記錄唔算數（如果 app 無送過嗰次嘅放開事件，
         # 唔可以因為咁就食咗之後嘅放開）
         self._handled.discard(keyval)
-        handled = self._key_en(keyval, state) if self.mode == "en" else self._key_zh(keyval, state)
+        if self.mode == "en":
+            return False            # 英文模式：唔做任何嘢，所有鍵直接交返 app
+        handled = self._key_zh(keyval, state)
         if handled:
             self._handled.add(keyval)
         return handled
@@ -361,13 +363,26 @@ class Engine:
             self._update_emoji()
             self._refresh()
             return True
-        if keyval == K.KEY_space or (ch.isdigit() and int(ch) >= 1):
-            # 空白鍵揀游標處嘅 Emoji，數字鍵揀第 N 個
+        if keyval in (K.KEY_Page_Up, K.KEY_KP_Page_Up):
+            return self.page_up()
+        if keyval in (K.KEY_Page_Down, K.KEY_KP_Page_Down):
+            return self.page_down()
+        if keyval in (K.KEY_Up, K.KEY_Down, K.KEY_Left, K.KEY_Right):
+            # 方向鍵郁游標（同中文模式一樣：←/↑ 上一個，→/↓ 下一個）
             if self.emoji_cands:
-                idx = self.cursor if keyval == K.KEY_space else int(ch) - 1
-                if 0 <= idx < len(self.emoji_cands):
-                    self._commit_emoji(self.emoji_cands[idx])
+                if keyval in (K.KEY_Up, K.KEY_Left):
+                    self.cursor_up()
+                else:
+                    self.cursor_down()
+            return True
+        if keyval == K.KEY_space or (ch.isdigit() and int(ch) >= 1):
+            # 空白鍵揀游標處嘅 Emoji；數字鍵揀呢一頁第 N 個
+            if keyval == K.KEY_space:
+                if self.emoji_cands and 0 <= self.cursor < len(self.emoji_cands):
+                    self._commit_emoji(self.emoji_cands[self.cursor])
                     return True
+            elif self._select_by_digit(int(ch)):
+                return True
             self.view.beep()
             return True
         if ch and (ch.isalnum() or ch in "'-+_"):
@@ -385,61 +400,6 @@ class Engine:
         self.emoji_kw = None
         self.emoji_cands = []
         return self._key_zh(keyval, state=0)
-
-    # ── 英文模式 ────────────────────────────────────────────────────────
-    def _key_en(self, keyval: int, state: int) -> bool:
-        ch = K.printable(keyval)
-        if state & K.CTRL_MASK_ALL:
-            self._commit_en_pre()
-            self._refresh()
-            return False
-        shifted = bool(state & K.SHIFT_MASK)
-        # 字母入 preedit；單引號只有喺字中間（don't、dogs'）先入 preedit，
-        # 唔係就當普通符號放行
-        if ch and (ch.isalpha() or (ch == "'" and self.en_pre and self.en_pre[-1].isalpha())):
-            self.en_pre = (self.en_pre + ch)[:40]
-            self._update_en()
-            self._refresh()
-            return True
-        if keyval == K.KEY_BackSpace:
-            if self.en_pre:
-                self.en_pre = self.en_pre[:-1]
-                self._update_en()
-                self._refresh()
-                return True
-            return False
-        if keyval == K.KEY_Escape:
-            if self.en_pre:
-                self.en_pre = ""
-                self.en_cands = []
-                self._refresh()
-                return True
-            return False
-        # 揸住 Shift 嘅方向鍵／翻頁／Enter 係 app 嘅組合鍵（揀文字、換行…）：唔搶
-        if not shifted and keyval in (K.KEY_Page_Up, K.KEY_KP_Page_Up):
-            return self.page_up()
-        if not shifted and keyval in (K.KEY_Page_Down, K.KEY_KP_Page_Down):
-            return self.page_down()
-        if not shifted and keyval in (K.KEY_Up, K.KEY_Down) and self.en_cands:
-            # ↑/↓ 揀補全
-            if keyval == K.KEY_Up:
-                self.cursor_up()
-            else:
-                self.cursor_down()
-            return True
-        if (not shifted and keyval in (K.KEY_Return, K.KEY_KP_Enter)
-                and self.en_cands and self._cursor_moved):
-            # 用 ↑/↓ 揀咗補全之後，Enter 上屏
-            self._commit_en_word(self.en_cands[self.cursor])
-            return True
-        # 空白、Enter、數字、標點、其他鍵：上咗 preedit 先，再放行（唔會食咗任何符號）
-        if self.en_pre:
-            self._commit_en_pre()
-        self._refresh()
-        if keyval in (K.KEY_Return, K.KEY_KP_Enter):
-            self.ctx = ""
-            self.open_quote = None
-        return False
 
     def _dismiss_predictions(self) -> None:
         """收埋聯想窗（任何其他鍵都會叫走佢）。"""
@@ -483,28 +443,6 @@ class Engine:
         self.ctx = ""
         self._after_commit()
 
-    def _commit_en_pre(self) -> None:
-        if not self.en_pre:
-            return
-        word = self.en_pre
-        self.en_pre = ""
-        self.en_cands = []
-        self.view.commit(word)
-        if self.cfg.learning:
-            self.user.learn_english(word)
-        self.last_commit, self.last_out, self.last_kind = word, word, -1
-        self.ctx = ""
-
-    def _commit_en_word(self, word: str) -> None:
-        self.en_pre = ""
-        self.en_cands = []
-        self.view.commit(word)
-        if self.cfg.learning:
-            self.user.learn_english(word)
-        self.last_commit, self.last_out, self.last_kind = word, word, -1
-        self.ctx = ""
-        self._refresh()
-
     def _advance_ctx(self, text: str) -> None:
         if not text or any(c in BREAK_CHARS for c in text):
             self.ctx = ""
@@ -521,9 +459,7 @@ class Engine:
             self._refresh()
 
     def _finish_pending(self) -> None:
-        if self.mode == "en":
-            self._commit_en_pre()
-        elif self.emoji_kw is not None:
+        if self.emoji_kw is not None:
             self.emoji_kw = None
             self.emoji_cands = []
         elif self.code:
@@ -556,11 +492,7 @@ class Engine:
         return self._select_index(idx)
 
     def _select_index(self, idx: int) -> bool:
-        if self.mode == "en":
-            if 0 <= idx < len(self.en_cands):
-                self._commit_en_word(self.en_cands[idx])
-                return True
-        elif self.emoji_kw is not None:
+        if self.emoji_kw is not None:
             if 0 <= idx < len(self.emoji_cands):
                 self._commit_emoji(self.emoji_cands[idx])
                 return True
@@ -573,7 +505,7 @@ class Engine:
             return True
         return False
 
-    # ── 候選／聯想／補全 ────────────────────────────────────────────────
+    # ── 候選／聯想 ──────────────────────────────────────────────────────
     def _ctx_info(self) -> CtxInfo:
         """上文嘅聯想統計：系統 n-gram 同用家字對，逐層加權再正規化。"""
         info = CtxInfo()
@@ -696,46 +628,28 @@ class Engine:
         self._cursor_moved = False
         self._refresh()
 
-    def _update_en(self) -> None:
-        pre = self.en_pre
-        self.en_cands = []
-        self.cursor = 0
-        self._cursor_moved = False
-        if not self.cfg.english_completion or len(pre) < 2:
-            return
-        low = pre.lower()
-        merged: dict[str, int] = {w: f for w, f in self.data.english(low, 12)}
-        for word, n in self.user.english_prefix(low):
-            merged[word] = merged.get(word, 0) + n * 30_000_000     # 用家打過嘅詞行先
-        if not merged:
-            return
-        if pre.isupper() and len(pre) > 1:
-            cased = lambda w: w.upper()
-        elif pre[0].isupper():
-            cased = lambda w: w[:1].upper() + w[1:]
-        else:
-            cased = lambda w: w
-        ranked = sorted(merged.items(), key=lambda kv: (-kv[1], kv[0]))[: self.cfg.page_size * 2]
-        self.en_cands = [cased(w) for w, _ in ranked]
-
     def _update_emoji(self) -> None:
         kw = (self.emoji_kw or "").strip().lower()
         self.cursor = 0
         self._cursor_moved = False
         if not kw:
-            self.emoji_cands = (self.user.recent or POPULAR_EMOJI)[: self.cfg.page_size]
+            # 最近用過嘅行先，再補常用 Emoji；成個列表多過一頁，可以用
+            # PageUp／PageDown 翻頁
+            cands: list[str] = []
+            for emoji in (*self.user.recent, *POPULAR_EMOJI):
+                if emoji not in cands:
+                    cands.append(emoji)
+            self.emoji_cands = cands
             return
         best: dict[str, int] = {}
         for group in (self.data.emoji_prefix(kw, 24), self.data.emoji_substring(kw, 24)):
             for emoji, weight in group:
                 if emoji not in best:
                     best[emoji] = weight
-        self.emoji_cands = list(best)[: self.cfg.page_size * 2]
+        self.emoji_cands = list(best)[: self.cfg.page_size * 4]
 
     # ── 候選窗操作 ──────────────────────────────────────────────────────
     def _list(self) -> list:
-        if self.mode == "en":
-            return self.en_cands
         if self.emoji_kw is not None:
             return self.emoji_cands
         if self.code:
@@ -792,8 +706,8 @@ class Engine:
     def _refresh(self) -> None:
         v = self.view
         if self.mode == "en":
-            v.preedit(self.en_pre, len(self.en_pre), bool(self.en_pre))
-            v.candidates(self.en_cands, self.cursor, bool(self.en_cands))
+            v.preedit("", 0, False)
+            v.candidates([], 0, False)
         elif self.emoji_kw is not None:
             pre = "`" + self.emoji_kw
             v.preedit(pre, len(pre), True)

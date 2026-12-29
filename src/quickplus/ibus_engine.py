@@ -29,6 +29,18 @@ from .db import DataDB, UserDB  # noqa: E402
 LOG = logging.getLogger("quickplus")
 SETUP_CMD = os.environ.get("QUICKPLUS_SETUP", "/usr/bin/quickplus-setup")
 
+# 輸出字體選單：property key → config["output"] 嘅值
+_OUTPUT_VALUES = {
+    "Output.Traditional": "traditional",
+    "Output.Simplified": "simplified",
+    "Output.HK": "hk",
+}
+_OUTPUT_LABELS = {
+    "Output.Traditional": "繁體",
+    "Output.Simplified": "簡體",
+    "Output.HK": "香港字形",
+}
+
 _SHARED: tuple | None = None   # (data, user, cfg)：同一個 process 入面嘅引擎實例共用
 _LOOP: GLib.MainLoop | None = None
 _ENGINES: list = []             # 活生生嘅引擎實例
@@ -135,9 +147,6 @@ class QuickPlusEngine(IBus.Engine):
         except Exception:
             LOG.exception("process_key_event(%#x, %d, %#x) 出錯", keyval, keycode, state)
             return False        # 出錯就放行，唔好食咗用家個鍵
-        except Exception:
-            LOG.exception("process_key_event(%#x, %d, %#x) 出錯", keyval, keycode, state)
-            return False        # 出錯就放行，唔好食咗用家個鍵
 
     def do_enable(self) -> None:
         LOG.info("enable")
@@ -184,7 +193,7 @@ class QuickPlusEngine(IBus.Engine):
 
     def do_property_activate(self, prop_name: str, state: int) -> None:
         try:
-            self._activate(prop_name)
+            self._activate(prop_name, state)
         except Exception:
             LOG.exception("property_activate(%s) 出錯", prop_name)
 
@@ -206,15 +215,21 @@ class QuickPlusEngine(IBus.Engine):
             return
         self.core.seed_context(before)
 
-    def _activate(self, prop_name: str) -> None:
+    def _activate(self, prop_name: str, state: int) -> None:
+        # 面板撳 radio 選項嗰陣，會對成組每個成員各送一次 activate：
+        # 新揀嗰個送 CHECKED，其餘嗰啲送 UNCHECKED（GNOME Shell 就係咁）。
+        # 所以 radio 類嘅 property 只可以喺 CHECKED 先至做嘢，如果唔係
+        # 後面嗰啲 UNCHECKED 會反過來蓋走啱啱揀好嘅值，睇落就係「冇反應」。
+        if prop_name in _OUTPUT_VALUES or prop_name in ("InputMode.Zh", "InputMode.En"):
+            if state != IBus.PropState.CHECKED:
+                return
         if prop_name == "InputMode.Zh":
             self.core.set_mode("zh")
         elif prop_name == "InputMode.En":
             self.core.set_mode("en")
-        elif prop_name.startswith("Output."):
+        elif prop_name in _OUTPUT_VALUES:
             cfg = self.core.cfg
-            value = {"Traditional": "traditional", "Simplified": "simplified", "HK": "hk"}[prop_name[7:]]
-            cfg.values["output"] = value
+            cfg.values["output"] = _OUTPUT_VALUES[prop_name]
             cfg.save()
             self._props = self._build_props()
             self.register_properties(self._props)
@@ -227,9 +242,26 @@ class QuickPlusEngine(IBus.Engine):
 
         GNOME Shell 嘅輸入來源指示器係睇「InputMode」呢個 property 嘅 symbol
         （1–2 個字元）嚟顯示模式，所以每次切換都要 emit update-property。
+
+        IBus 嘅 IBusProperty.update()（面板收到 update-property 之後用嘅）係
+        唔會更新 sub-props 嘅，所以 InputMode 入面兩個 radio 選項要逐個
+        update-property；淨係 update 父 property 嘅話，面板記住嘅勾選會停留
+        喺舊狀態，之後再撳「中文（速成）」會被當成已經勾咗而冇反應。
         """
         self._props = self._build_props()
-        for prop in self._mode_props:
+        symbol_prop, mode_prop = self._mode_props
+        # 先 update 子項（radio 勾選），最後才 update 父項（連 symbol）：
+        # 面板每收到一次 update-property 都會重建選單，咁最後一次重建已經係最新。
+        sub = mode_prop.get_sub_props()
+        if sub is not None:
+            i = 0
+            while True:
+                child = sub.get(i)
+                if child is None:
+                    break
+                self.update_property(child)
+                i += 1
+        for prop in (symbol_prop, mode_prop):
             self.update_property(prop)
 
     def _build_props(self) -> IBus.PropList:
@@ -242,11 +274,10 @@ class QuickPlusEngine(IBus.Engine):
                 key=key, prop_type=IBus.PropType.RADIO, label=IBus.Text.new_from_string(label),
                 state=IBus.PropState.CHECKED if mode == value else IBus.PropState.UNCHECKED))
         out_menu = IBus.PropList()
-        for key, label, value in (("Output.Traditional", "繁體", "traditional"),
-                                  ("Output.Simplified", "簡體", "simplified"),
-                                  ("Output.HK", "香港字形", "hk")):
+        for key, value in _OUTPUT_VALUES.items():
             out_menu.append(IBus.Property(
-                key=key, prop_type=IBus.PropType.RADIO, label=IBus.Text.new_from_string(label),
+                key=key, prop_type=IBus.PropType.RADIO,
+                label=IBus.Text.new_from_string(_OUTPUT_LABELS[key]),
                 state=IBus.PropState.CHECKED if output == value else IBus.PropState.UNCHECKED))
         props = IBus.PropList()
         # 模式符號：中文「速」、英文「英」（1–2 個字元先至會顯示喺 GNOME 頂部指示器）
@@ -287,7 +318,7 @@ def _build_component() -> IBus.Component:
     component.add_engine(IBus.EngineDesc(
         name=ENGINE_NAME,
         longname="極速成",
-        description="速成兩碼輸入法：智能排序、聯想、學習、容錯、英文補全、Emoji",
+        description="速成兩碼輸入法：智能排序、聯想、學習、容錯、Emoji",
         language="zh_HK",
         license="MIT",
         author="小粵",

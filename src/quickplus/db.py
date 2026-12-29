@@ -134,15 +134,6 @@ class DataDB:
             "SELECT text, ppm FROM predict WHERE ctx = ? ORDER BY ppm DESC LIMIT ?",
             (ctx, limit)).fetchall()
 
-    # ── 英文 ────────────────────────────────────────────────────────────
-    def english(self, prefix: str, limit: int) -> list[tuple[str, int]]:
-        if not prefix:
-            return []
-        hi = prefix[:-1] + chr(ord(prefix[-1]) + 1)
-        return self.con.execute(
-            "SELECT word, freq FROM english WHERE word >= ? AND word < ? "
-            "ORDER BY freq DESC LIMIT ?", (prefix, hi, limit)).fetchall()
-
     # ── Emoji ───────────────────────────────────────────────────────────
     def emoji_prefix(self, keyword: str, limit: int) -> list[tuple[str, int]]:
         if not keyword:
@@ -169,7 +160,7 @@ class DataDB:
 
 
 class UserDB:
-    """用家學習資料：單字／詞語次數、上下文字對、自學詞語、英文詞、Emoji 記錄。
+    """用家學習資料：單字／詞語次數、上下文字對、自學詞語、Emoji 記錄。
 
     全部載入記憶體（通常得幾千條），查詢唔使查 SQLite；
     改動會喺 flush() 先寫落碟，唔會每撳一鍵就 fsync。
@@ -185,11 +176,10 @@ class UserDB:
         self.uni: dict[str, int] = {}
         self.bi: dict[str, dict[str, int]] = {}
         self.phr: dict[str, dict[str, int]] = {}
-        self.en: dict[str, int] = {}
         self.recent: list[str] = []
         self.uni_total = 0
         self._dirty: dict[str, set] = {"uni": set(), "bi": set(), "phr": set(),
-                                       "en": set(), "recent": set()}
+                                       "recent": set()}
         self._known: dict[str, bool] = {}
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -211,7 +201,6 @@ class UserDB:
                 PRIMARY KEY (ctx, text)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS phr (code TEXT NOT NULL, text TEXT NOT NULL, count INTEGER NOT NULL,
                 PRIMARY KEY (code, text)) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS en (word TEXT PRIMARY KEY, count INTEGER NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS recent_emoji (emoji TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
             """
@@ -225,7 +214,6 @@ class UserDB:
             self.bi.setdefault(ctx, {})[text] = count
         for code, text, count in c.execute("SELECT code, text, count FROM phr"):
             self.phr.setdefault(code, {})[text] = count
-        self.en = dict(c.execute("SELECT word, count FROM en"))
         self.recent = [r[0] for r in c.execute(
             "SELECT emoji FROM recent_emoji ORDER BY ts DESC LIMIT ?", (self.RECENT_EMOJI,))]
 
@@ -237,12 +225,11 @@ class UserDB:
         row = self.con.execute("SELECT value FROM meta WHERE key = 'last_decay'").fetchone()
         if row and row[0] == today:
             return
-        for table, store in (("uni", self.uni), ("en", self.en)):
-            for key in list(store):
-                store[key] = int(store[key] * self.DECAY)
-                if store[key] < 1:
-                    del store[key]
-                self._dirty[table].add(key)
+        for key in list(self.uni):
+            self.uni[key] = int(self.uni[key] * self.DECAY)
+            if self.uni[key] < 1:
+                del self.uni[key]
+            self._dirty["uni"].add(key)
         for ctx in list(self.bi):
             for text in list(self.bi[ctx]):
                 n = int(self.bi[ctx][text] * self.DECAY)
@@ -282,12 +269,6 @@ class UserDB:
                         self.con.execute("INSERT OR REPLACE INTO phr VALUES (?, ?, ?)", (code, text, n))
                     else:
                         self.con.execute("DELETE FROM phr WHERE code = ? AND text = ?", (code, text))
-                for word in d["en"]:
-                    n = self.en.get(word, 0)
-                    if n > 0:
-                        self.con.execute("INSERT OR REPLACE INTO en VALUES (?, ?)", (word, n))
-                    else:
-                        self.con.execute("DELETE FROM en WHERE word = ?", (word,))
                 for emoji in d["recent"]:
                     self.con.execute("DELETE FROM recent_emoji")
                     self.con.executemany(
@@ -315,9 +296,6 @@ class UserDB:
             if code.startswith(prefix):
                 out.extend((code, text, n) for text, n in items.items())
         return out
-
-    def english_prefix(self, prefix: str) -> list[tuple[str, int]]:
-        return [(w, n) for w, n in self.en.items() if w.startswith(prefix)]
 
     # ── 學習 ────────────────────────────────────────────────────────────
     def _bump(self, table: str, store: dict[str, int], key: str) -> int:
@@ -365,11 +343,6 @@ class UserDB:
             self.uni_total += 1
             self._dirty["uni"].add(seq)
 
-    def learn_english(self, word: str) -> None:
-        if not self.enabled or len(word) < 3 or not word.isalpha():
-            return
-        self._bump("en", self.en, word.lower())
-
     def add_recent_emoji(self, emoji: str) -> None:
         if emoji in self.recent:
             self.recent.remove(emoji)
@@ -405,13 +378,12 @@ class UserDB:
         self.uni.clear()
         self.bi.clear()
         self.phr.clear()
-        self.en.clear()
         self.recent.clear()
         self._known.clear()
         self._recount()
         try:
             with self.con:
-                for t in ("uni", "bi", "phr", "en", "recent_emoji"):
+                for t in ("uni", "bi", "phr", "recent_emoji"):
                     self.con.execute(f"DELETE FROM {t}")
         except sqlite3.Error:
             pass
@@ -423,7 +395,6 @@ class UserDB:
             "uni": len(self.uni),
             "bi": sum(len(v) for v in self.bi.values()),
             "phr": sum(len(v) for v in self.phr.values()),
-            "en": len(self.en),
             "total": self.uni_total,
         }
 

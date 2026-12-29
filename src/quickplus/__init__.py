@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """極速成（QuickPlus）—— 速成兩碼 IBus 輸入法。
 
-速成（倉頡頭尾兩碼）＋ 智能排序、聯想、學習、容錯、英文補全、Emoji。
+速成（倉頡頭尾兩碼）＋ 智能排序、聯想、學習、容錯、Emoji。
 """
 
-__version__ = "1.1.2"
+__version__ = "1.1.6"
 
 ENGINE_NAME = "quickplus"
 COMPONENT_NAME = "org.freedesktop.IBus.QuickPlus"

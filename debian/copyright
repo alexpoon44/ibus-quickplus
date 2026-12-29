@@ -26,7 +26,7 @@ Comment: 粵語詞頻（essay-cantonese.txt）、聯想詞庫（predict-cantones
 Files: usr/share/quickplus/data.db
 Copyright: 2016 Hermit Dave
 License: CC-BY-SA-4.0
-Comment: 書面語詞頻（zh_tw_50k.txt）同英文詞頻（en_50k.txt），來自
+Comment: 書面語詞頻（zh_tw_50k.txt），來自
  https://github.com/hermitdave/FrequencyWords （content/2018）。
  已修改：正規化、合併、剪枝。
 

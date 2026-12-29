@@ -30,7 +30,6 @@ TOGGLES = (
     ("prediction", "上字後顯示聯想"),
     ("learning", "學習用家習慣（常用字詞排前、記住新詞）"),
     ("fuzzy", "容錯（兩碼搵唔到字時，試相近字根同調轉次序）"),
-    ("english_completion", "英文補全"),
     ("shift_toggle", "單撳 Shift 切換中／英"),
     ("emoji", "Emoji 搜尋（` 開頭）"),
     ("wildcard", "萬能鍵（` 喺碼入面）"),
@@ -227,8 +226,8 @@ class SetupDialog(Gtk.Dialog):
         for code, text, count in self.user.user_phrases():
             self.store.append([code, text, count])
         s = self.user.stats()
-        self.stats.set_text(f"已學習 {s['uni']} 個字詞、{s['bi']} 組上下文字對、{s['phr']} 條自學詞語、"
-                            f"{s['en']} 個英文詞（共 {s['total']} 次上屏）")
+        self.stats.set_text(f"已學習 {s['uni']} 個字詞、{s['bi']} 組上下文字對、{s['phr']} 條自學詞語"
+                            f"（共 {s['total']} 次上屏）")
 
     def _on_add(self, _btn) -> None:
         code = self.code_entry.get_text().strip().lower()
@@ -257,7 +256,7 @@ class SetupDialog(Gtk.Dialog):
         confirm = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.OK_CANCEL, text="清空全部學習資料？",
-            secondary_text="常用字詞、上下文字對、自學詞語、英文詞同 Emoji 記錄都會冇晒，唔可以還原。")
+            secondary_text="常用字詞、上下文字對、自學詞語同 Emoji 記錄都會冇晒，唔可以還原。")
         if confirm.run() == Gtk.ResponseType.OK:
             self.user.clear_all()
             self._reload_phrases()

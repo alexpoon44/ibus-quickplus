@@ -12,7 +12,7 @@
     <engine>
       <name>quickplus</name>
       <longname>極速成</longname>
-      <description>速成兩碼輸入法：智能排序、聯想、學習、容錯、英文補全、Emoji</description>
+      <description>速成兩碼輸入法：智能排序、聯想、學習、容錯、Emoji</description>
       <language>zh_HK</language>
       <license>MIT</license>
       <author>小粵</author>

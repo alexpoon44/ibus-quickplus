@@ -161,10 +161,8 @@ class CoreTest(unittest.TestCase):
 
     def test_stale_release_record_does_not_swallow_later_release(self):
         # app 無送「食咗嗰次 Enter」嘅放開事件：之後 Shift+Enter 嘅放開唔可以被食
-        self.eng.set_mode("en")
-        self.type("th")
-        self.key(K.KEY_Down)
-        self.assertTrue(self.key(K.KEY_Return))                  # 上屏補全（食咗 Enter）
+        self.type("ha")
+        self.assertTrue(self.key(K.KEY_Return))                  # 上屏「香」（食咗 Enter）
         self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK))   # Shift+Enter：放行
         self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK | K.RELEASE_MASK))
 
@@ -282,23 +280,33 @@ class CoreTest(unittest.TestCase):
         self.space()
         self.assertEqual(self.view.commits, ["，"])
 
-    # ── 英文 ──
+    # ── 英文模式（完全放行） ──
     def test_shift_tap_toggles_mode(self):
         # Shift 嘅按下／放開唔會被輸入法食咗（app 要見到 Shift 先做到組合鍵）
         self.assertFalse(self.key(K.KEY_Shift_L))
         self.assertFalse(self.key(K.KEY_Shift_L, K.RELEASE_MASK))
         self.assertEqual(self.eng.mode, "en")
-        self.type("th")
-        self.assertEqual(self.view.cands[0], "the")
-        self.assertFalse(self.key(ord("1")))                  # 數字唔會用嚟揀補全
-        self.assertEqual(self.view.commits, ["th"])
-        self.type("th")
-        self.assertTrue(self.key(K.KEY_Down))                  # ↓ 揀第二個
-        self.assertTrue(self.key(K.KEY_Return))                # Enter 上屏
-        self.assertEqual(self.view.commits[-1], "that")
+        self.assertFalse(self.key(ord("t")))                  # 英文模式：字母直接交返 app
+        self.assertFalse(self.key(K.KEY_Down))                 # 方向鍵、Enter 都唔會食
+        self.assertFalse(self.key(K.KEY_Return))
+        self.assertEqual(self.view.commits, [])                # 引擎完全唔插手
+        self.assertEqual(self.view.pre_text, ("", False))
+        self.assertFalse(self.view.cands)
         self.assertFalse(self.key(K.KEY_Shift_L))
         self.assertFalse(self.key(K.KEY_Shift_L, K.RELEASE_MASK))
         self.assertEqual(self.eng.mode, "zh")
+
+    def test_english_mode_passes_all_keys_through(self):
+        self.eng.toggle_mode()
+        keys = (ord("a"), ord("Z"), ord("1"), ord("'"), ord("."), K.KEY_grave,
+                K.KEY_space, K.KEY_Return, K.KEY_BackSpace, K.KEY_Escape,
+                K.KEY_Up, K.KEY_Down, K.KEY_Left, K.KEY_Page_Down)
+        for keyval in keys:
+            self.assertFalse(self.key(keyval), hex(keyval))
+        self.assertEqual(self.view.commits, [])
+        self.assertEqual(self.view.pre_text, ("", False))
+        self.assertFalse(self.view.lookup)
+        self.assertEqual(self.eng.mode, "en")
 
     def test_shift_enter_passes_through_in_english(self):
         self.eng.set_mode("en")
@@ -318,17 +326,6 @@ class CoreTest(unittest.TestCase):
         self.key(K.KEY_Shift_L, K.RELEASE_MASK)
         self.assertEqual(self.eng.mode, "en")
         self.assertEqual(self.view.commits, [])
-
-    def test_shift_nav_keys_pass_through_with_completions(self):
-        self.eng.set_mode("en")
-        self.type("th")
-        self.assertTrue(self.view.lookup)
-        self.assertTrue(self.key(K.KEY_Down))                  # 冇 Shift：揀補全
-        self.assertTrue(self.key(K.KEY_Page_Down))             # 冇 Shift：翻頁
-        for keyval in (K.KEY_Up, K.KEY_Left, K.KEY_Page_Up, K.KEY_Home):
-            self.assertFalse(self.key(keyval, K.SHIFT_MASK))  # Shift+方向鍵：放行（揀文字）
-        self.assertFalse(self.key(K.KEY_Return, K.SHIFT_MASK))  # 揀咗補全都唔會搶 Shift+Enter
-        self.assertEqual(self.view.commits, ["th"])           # preedit 上咗先
 
     def test_shift_nav_and_enter_finish_pending_code(self):
         self.type("ha")
@@ -355,36 +352,6 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(self.view.commits, ["A"])
         self.assertEqual(self.eng.mode, "zh")
 
-    def test_english_space_commits_and_passes_through(self):
-        self.eng.toggle_mode()
-        self.type("ok")
-        self.assertFalse(self.space())
-        self.assertEqual(self.view.commits, ["ok"])
-        self.assertEqual(self.view.pre_text, ("", False))
-
-    def test_english_digits_are_typed(self):
-        self.eng.toggle_mode()
-        self.type("ab")
-        self.assertTrue(self.view.cands)                       # 有補全顯示
-        self.assertFalse(self.key(ord("1")))                   # 數字照打，唔會揀咗補全
-        self.assertEqual(self.view.commits, ["ab"])
-
-    def test_english_apostrophe_only_inside_word(self):
-        self.eng.toggle_mode()
-        self.assertFalse(self.key(ord("'")))                   # 開頭嘅單引號：放行
-        self.assertEqual(self.view.pre_text, ("", False))
-        self.type("don")
-        self.assertTrue(self.key(ord("'")))                    # 字中間：入 preedit（don't）
-        self.assertEqual(self.view.pre_text, ("don'", True))
-        self.assertFalse(self.key(ord("'")))                   # 連續第二個：上咗 preedit 再放行
-        self.assertEqual(self.view.commits, ["don'"])
-
-    def test_english_punctuation_passes_through(self):
-        self.eng.toggle_mode()
-        self.type("ok")
-        self.assertFalse(self.key(ord(".")))
-        self.assertEqual(self.view.commits, ["ok"])
-
     # ── Emoji ──
     def test_emoji_search_and_commit(self):
         self.key(K.KEY_grave)
@@ -401,6 +368,41 @@ class CoreTest(unittest.TestCase):
         self.key(K.KEY_Escape)
         self.assertEqual(self.view.pre_text, ("", False))
         self.assertEqual(self.view.commits, [])
+
+    def test_emoji_recent_does_not_hide_popular(self):
+        # 用過一個 Emoji 之後再撳 `：最近嗰個排第一，但仲要補常用 Emoji 填滿
+        self.key(K.KEY_grave)
+        self.assertGreater(len(self.view.cands), 1)
+        self.space()                                    # 揀第一個（預設常用 Emoji）
+        used = self.view.commits[-1]
+        self.assertEqual(self.user.recent, [used])
+        self.key(K.KEY_grave)
+        self.assertEqual(self.view.cands[0], used)
+        self.assertGreater(len(self.view.cands), 1, self.view.cands)
+        self.assertIn("😂", self.view.cands)
+
+    def test_emoji_list_has_multiple_pages_and_navigation(self):
+        # 預設 Emoji 唔止一頁：PageDown 翻頁、方向鍵郁游標、空白／數字揀當前頁
+        self.key(K.KEY_grave)
+        self.assertGreater(len(self.view.cands), self.cfg.page_size)      # 多過一頁
+        self.assertTrue(self.key(K.KEY_Page_Down))
+        self.assertEqual(self.view.cursor, self.cfg.page_size)
+        second_page_first = self.view.cands[self.cfg.page_size]
+        self.space()
+        self.assertEqual(self.view.commits[-1], second_page_first)
+        self.key(K.KEY_grave)
+        self.assertTrue(self.key(K.KEY_Down))
+        self.assertEqual(self.view.cursor, 1)
+        self.assertTrue(self.key(K.KEY_Up))
+        self.assertEqual(self.view.cursor, 0)
+        self.assertTrue(self.key(K.KEY_Page_Down))
+        page2_second = self.view.cands[self.cfg.page_size + 1]
+        self.assertTrue(self.key(ord("2")))                  # 數字揀當前頁第 2 個
+        self.assertEqual(self.view.commits[-1], page2_second)
+        self.key(K.KEY_grave)
+        self.key(K.KEY_Down)                                 # 方向鍵唔會再取消 Emoji 模式
+        self.assertFalse(self.key(K.KEY_Return))             # Enter 先取消（兼放行）
+        self.assertEqual(self.view.pre_text, ("", False))
 
     # ── 學習 ──
     def test_selection_boosts_candidate(self):

@@ -7,7 +7,6 @@
   rime-cantonese/essay-cantonese.txt    粵語詞頻（CC-BY-4.0）
   rime-cantonese/derived/predict.tsv    粵語聯想詞庫（CC-BY-4.0，由 import_rime_predict.py 匯出）
   frequency-words/zh_tw_50k.txt         書面語詞頻（CC-BY-SA-4.0）
-  frequency-words/en_50k.txt            英文詞頻（CC-BY-SA-4.0）
   opencc/*.txt                          繁簡／香港字形（Apache-2.0；繁→簡用 TSCharacters／TSPhrases）
   rime-cantonese/opencc/HKVariantsFull.txt  香港字形（CC-BY-4.0）
   cldr/*.xml                            Emoji 註解（Unicode-3.0）
@@ -15,7 +14,6 @@
 輸出表：
   entry(code, text, base, freq, kind)   速成碼 → 候選（kind 0=單字 1=詞語 2=標點）
   predict(ctx, ppm, text)               上文 → 下文（ppm = 百萬分之一嘅條件機率）
-  english(word, freq)                   英文補全
   emoji(keyword, weight, emoji)         Emoji 搜尋
   conv(kind, src, dst)                  kind: t2s（繁→簡）、hk（→香港字形）
   meta(key, value)
@@ -45,13 +43,11 @@ PREDICT_MAX_CTX = 4       # 上文最長幾多字
 PREDICT_MAX_TEXT = 6      # 下文最長幾多字
 PREDICT_KEEP = {1: 16, 2: 12, 3: 8, 4: 6}   # 每個上文保留幾多個下文
 FREQ_FLOOR_PMW = 0.02     # 語料冇出現嘅字，按字表排名畀一個極細嘅詞頻
-ENGLISH_MAX = 50000
 CONV_MAX_LEN = 8            # 轉換詞語最長幾多字（候選文字唔會長過呢個）
 # 最常用嘅 Emoji（由常用到少用）：同一個關鍵字入面排前啲
 POPULAR_EMOJI = list("😂❤️😍😭🔥😊🙏👍🥺😅💕🙂🎉😘💯😁🥰💖✨😀😔😢🤗🤔😎😩😜🥳🫶🤭😮😤😳🥹😴🤯😇🫡🤝👀💪🙌👏🤩😏🤓🫠")
 
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]")
-EN_WORD = re.compile(r"^[a-z][a-z']{0,24}$")
 
 # 標點表：key → 候選（排頭嗰個係「智慧標點」直接上屏嘅首選）。
 # quick-classic 本身嘅標點排序有啲唔啱香港用法（例如 " 排咗半形喺頭），所以喺呢度寫死。
@@ -185,14 +181,6 @@ def load_predict() -> list[tuple[str, int, str]]:
             rows.append((ctx, max(1, round(w / total * 1e6)), text))
     log(f"  聯想：上文 {len(by_ctx)} 個，剪枝後 {len(rows)} 條（丟棄唔合資格 {dropped} 條）")
     return rows
-
-
-# ── 4. 英文 ─────────────────────────────────────────────────────────────
-def load_english() -> list[tuple[str, int]]:
-    counts = load_freq_words("en")
-    rows = [(w, c) for w, c in counts.items() if EN_WORD.match(w)]
-    rows.sort(key=lambda x: (-x[1], x[0]))
-    return rows[:ENGLISH_MAX]
 
 
 # ── 5. Emoji ────────────────────────────────────────────────────────────
@@ -388,9 +376,6 @@ def build(out_path: str) -> None:
 
     log("載入聯想…")
     predict = load_predict()
-    log("載入英文…")
-    english = load_english()
-    log(f"  英文 {len(english)} 個")
     log("載入 Emoji…")
     emoji = load_emoji()
     log("載入繁簡／香港字形…")
@@ -422,10 +407,6 @@ def build(out_path: str) -> None:
             text TEXT NOT NULL,
             PRIMARY KEY (ctx, ppm DESC, text)
         ) WITHOUT ROWID;
-        CREATE TABLE english (
-            word TEXT PRIMARY KEY,
-            freq INTEGER NOT NULL
-        ) WITHOUT ROWID;
         CREATE TABLE emoji (
             keyword TEXT NOT NULL,
             weight INTEGER NOT NULL,
@@ -442,7 +423,6 @@ def build(out_path: str) -> None:
     )
     con.executemany("INSERT OR REPLACE INTO entry VALUES (?,?,?,?,?)", entries)
     con.executemany("INSERT OR REPLACE INTO predict VALUES (?,?,?)", predict)
-    con.executemany("INSERT OR REPLACE INTO english VALUES (?,?)", english)
     con.executemany("INSERT OR REPLACE INTO emoji VALUES (?,?,?)", emoji)
     con.executemany("INSERT OR REPLACE INTO conv VALUES (?,?,?)", conv)
     meta = {
@@ -452,7 +432,6 @@ def build(out_path: str) -> None:
         "source.essay": "rime-cantonese essay-cantonese.txt",
         "source.predict": "rime-cantonese predict-cantonese.db",
         "source.zhtw": "FrequencyWords 2018 zh_tw_50k",
-        "source.en": "FrequencyWords 2018 en_50k",
         "source.emoji": "Unicode CLDR annotations zh_Hant_HK + en",
         "source.conv": "OpenCC + rime-cantonese HKVariantsFull",
         "smart_punct": "".join(sorted(SMART_PUNCT)),

@@ -11,7 +11,7 @@
 | `rime-cantonese/predict-cantonese.db` | 同上 | CC-BY-4.0 | `derived/predict.tsv` 嘅原始檔（重新匯出先要用） |
 | `rime-cantonese/jyut6ping3.chars.dict.yaml` | 同上 | CC-BY-4.0 | 單字粵拼（Emoji 粵拼關鍵字） |
 | `rime-cantonese/opencc/HKVariantsFull.txt` | 同上 | CC-BY-4.0 | 香港字形 |
-| `frequency-words/zh_tw_50k.txt`、`en_50k.txt` | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) `content/2018` | CC-BY-SA-4.0（`LICENSE-CC-BY-SA-4.0.txt`；repo 嘅 `LICENSE` 係 code 嘅 MIT） | 書面語詞頻、英文詞頻 |
+| `frequency-words/zh_tw_50k.txt` | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) `content/2018` | CC-BY-SA-4.0（`LICENSE-CC-BY-SA-4.0.txt`；repo 嘅 `LICENSE` 係 code 嘅 MIT） | 書面語詞頻 |
 | `opencc/TSCharacters.txt`、`TSPhrases.txt` | [BYVoid/OpenCC](https://github.com/BYVoid/OpenCC) `data/dictionary` | Apache-2.0 | 繁 → 簡 |
 | `opencc/HKPhrases.txt`、`HKVariantsPhrases.txt` | 同上 | Apache-2.0 | 香港詞語 |
 | `cldr/zh_Hant_HK*.xml`、`en*.xml` | [unicode-org/cldr](https://github.com/unicode-org/cldr) `common/annotations` 同 `annotationsDerived` | Unicode-3.0 | Emoji 關鍵字 |
@@ -32,8 +32,7 @@ for name in ("essay-cantonese.txt", "jyut6ping3.chars.dict.yaml", "predict-canto
              "opencc/HKVariantsFull.txt", "LICENSE"):
     dl(R + name, "data/upstream/rime-cantonese/" + name)
 F = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/"
-for lang in ("zh_tw", "en"):
-    dl(f"{F}content/2018/{lang}/{lang}_50k.txt", f"data/upstream/frequency-words/{lang}_50k.txt")
+dl(f"{F}content/2018/zh_tw/zh_tw_50k.txt", "data/upstream/frequency-words/zh_tw_50k.txt")
 O = "https://raw.githubusercontent.com/BYVoid/OpenCC/master/data/dictionary/"
 for name in ("TSCharacters.txt", "TSPhrases.txt", "HKPhrases.txt", "HKVariantsPhrases.txt"):
     dl(O + name, "data/upstream/opencc/" + name)

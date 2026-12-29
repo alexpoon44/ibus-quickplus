@@ -19,7 +19,6 @@ DEFAULTS: dict[str, object] = {
     "learning": True,               # 學習用家習慣
     "fuzzy": True,                  # 兩碼搵唔到字時嘅容錯
     "punct_mode": "smart",          # smart（撳標點即上屏）| classic（標點當碼）
-    "english_completion": True,     # 英文補全
     "shift_toggle": True,           # 單撳 Shift 切換中英
     "emoji": True,                  # ` 開頭嘅 Emoji 搜尋
     "wildcard": True,               # ` 喺碼入面做萬能鍵
